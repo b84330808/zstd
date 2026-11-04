@@ -269,6 +269,18 @@ TEST(Options, NumThreads) {
     auto args = makeArray("-f", "-p", "-o", "-");
     EXPECT_FAILURE(options.parse(args.size(), args.data()));
   }
+  {
+    Options options;
+    auto args = makeArray("x", "-p", "4294967295", "-fo", "-");
+    EXPECT_SUCCESS(options.parse(args.size(), args.data()));
+    EXPECT_EQ(4294967295u, options.numThreads);
+  }
+  {
+    // 2^32 + 1 must not wrap around to 1 thread
+    Options options;
+    auto args = makeArray("x", "-p", "4294967297", "-fo", "-");
+    EXPECT_FAILURE(options.parse(args.size(), args.data()));
+  }
 }
 
 TEST(Options, BadCompressionLevel) {
@@ -285,6 +297,12 @@ TEST(Options, BadCompressionLevel) {
   {
     Options options;
     auto args = makeArray("x", "--1"); // negative 1?
+    EXPECT_FAILURE(options.parse(args.size(), args.data()));
+  }
+  {
+    // 2^32 + 3 must not wrap around to level 3
+    Options options;
+    auto args = makeArray("x", "-4294967299");
     EXPECT_FAILURE(options.parse(args.size(), args.data()));
   }
 }

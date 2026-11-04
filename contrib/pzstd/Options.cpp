@@ -15,6 +15,7 @@
 #include <cstdio>
 #include <cstring>
 #include <iterator>
+#include <limits>
 #include <thread>
 #include <vector>
 
@@ -30,14 +31,19 @@ unsigned defaultNumThreads() {
 #endif
 }
 
-unsigned parseUnsigned(const char **arg) {
-  unsigned result = 0;
+/// Parses the decimal digits at `*arg` into `result`, and advances `*arg` past
+/// them. Returns false if the number doesn't fit in an unsigned.
+bool parseUnsigned(const char **arg, unsigned &result) {
+  result = 0;
   while (**arg >= '0' && **arg <= '9') {
-    result *= 10;
-    result += **arg - '0';
+    const unsigned digit = **arg - '0';
+    if (result > (std::numeric_limits<unsigned>::max() - digit) / 10) {
+      return false;
+    }
+    result = result * 10 + digit;
     ++(*arg);
   }
-  return result;
+  return true;
 }
 
 const char *getArgument(const char *options, const char **argv, int &i,
@@ -192,7 +198,12 @@ Options::Status Options::parse(int argc, const char **argv) {
     while (!finished && *options != 0) {
       // Parse the compression level
       if (*options >= '0' && *options <= '9') {
-        compressionLevel = parseUnsigned(&options);
+        const char *level = options;
+        if (!parseUnsigned(&options, compressionLevel)) {
+          std::fprintf(stderr, "Invalid compression level %.*s.\n",
+                       (int)std::strspn(level, "0123456789"), level);
+          return Status::Failure;
+        }
         continue;
       }
 
@@ -215,7 +226,12 @@ Options::Status Options::parse(int argc, const char **argv) {
                        optionArgument);
           return Status::Failure;
         }
-        numThreads = parseUnsigned(&optionArgument);
+        const char *threads = optionArgument;
+        if (!parseUnsigned(&optionArgument, numThreads)) {
+          std::fprintf(stderr, "Option -p: number of threads %.*s is too large\n",
+                       (int)std::strspn(threads, "0123456789"), threads);
+          return Status::Failure;
+        }
         if (*optionArgument != 0) {
           std::fprintf(stderr,
                        "Option -p expects a number, but %u%s provided\n",
