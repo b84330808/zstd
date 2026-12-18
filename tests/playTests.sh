@@ -333,6 +333,18 @@ zstd -dc   < tmp.zst > $INTOVOID   # combine decompression, stdin & stdout
 zstd -dc - < tmp.zst > $INTOVOID
 zstd -d    < tmp.zst > $INTOVOID   # implicit stdout when stdin is used
 zstd -d  - < tmp.zst > $INTOVOID
+if [ "$isNativeWindows" = true ]; then
+    # Elsewhere, SIGPIPE ends zstd silently when the reader exits early.
+    # Windows has no SIGPIPE : zstd must not report a write error either.
+    println "test : no write error when the reader closes stdout early"
+    datagen -g5M > tmpPipe
+    zstd -q -f tmpPipe
+    zstd -c tmpPipe 2> tmpPipeErr | head -c 1000 > $INTOVOID
+    test ! -s tmpPipeErr || die "compression reported an error on a closed pipe"
+    zstd -dc tmpPipe.zst 2> tmpPipeErr | head -c 1000 > $INTOVOID
+    test ! -s tmpPipeErr || die "decompression reported an error on a closed pipe"
+    rm -f tmpPipe tmpPipe.zst tmpPipeErr
+fi
 println "test : impose memory limitation (must fail)"
 datagen -g500K > tmplimit
 zstd -f tmplimit

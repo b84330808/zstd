@@ -176,8 +176,8 @@ static unsigned FIO_sparseWrite(FILE* file,
     if (!prefs->sparseFileSupport) {  /* normal write */
         size_t const sizeCheck = fwrite(buffer, 1, bufferSize, file);
         if (sizeCheck != bufferSize)
-            EXM_THROW(70, "Write error : cannot write block : %s",
-                      strerror(errno));
+            EXM_THROW_WRITE(70, "Write error : cannot write block : %s",
+                            strerror(errno));
         return 0;
     }
 
@@ -2291,7 +2291,8 @@ static int FIO_compressFilename_dstFile(FIO_ctx_t* const fCtx,
 
         DISPLAYLEVEL(6, "FIO_compressFilename_dstFile: closing dst: %s \n", dstFileName);
         if (FIO_SyncCompressIO_closeDst(&ress->io)) { /* error closing file */
-            DISPLAYLEVEL(1, "zstd: %s: %s \n", dstFileName, strerror(errno));
+            if (!FIO_IS_BROKEN_PIPE())
+                DISPLAYLEVEL(1, "zstd: %s: %s \n", dstFileName, strerror(errno));
             result=1;
         }
 
@@ -2700,8 +2701,8 @@ int FIO_compressMultipleFilenames(FIO_ctx_t* const fCtx,
                 error |= status;
             }
             if (FIO_SyncCompressIO_closeDst(&ress.io))
-                EXM_THROW(29, "Write error (%s) : cannot properly close %s",
-                            strerror(errno), outFileName);
+                EXM_THROW_WRITE(29, "Write error (%s) : cannot properly close %s",
+                                  strerror(errno), outFileName);
         }
     } else {
         if (outMirroredRootDirName)
@@ -3340,7 +3341,8 @@ static int FIO_decompressDstFile(FIO_ctx_t* const fCtx,
         }
 
         if (AIO_WritePool_closeFile(ress.writeCtx)) {
-            DISPLAYLEVEL(1, "zstd: %s: %s \n", dstFileName, strerror(errno));
+            if (!FIO_IS_BROKEN_PIPE())
+                DISPLAYLEVEL(1, "zstd: %s: %s \n", dstFileName, strerror(errno));
             result = 1;
         }
 
@@ -3643,8 +3645,8 @@ FIO_decompressMultipleFilenames(FIO_ctx_t* const fCtx,
             error |= status;
         }
         if ((!prefs->testMode) && (AIO_WritePool_closeFile(ress.writeCtx)))
-            EXM_THROW(72, "Write error : %s : cannot properly close output file",
-                        strerror(errno));
+            EXM_THROW_WRITE(72, "Write error : %s : cannot properly close output file",
+                              strerror(errno));
     } else {
         char** dstNamesTable = NULL;
         if (outMirroredRootDirName)

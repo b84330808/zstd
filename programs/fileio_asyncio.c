@@ -46,8 +46,8 @@ AIO_fwriteSparse(FILE* file,
     if (!prefs->sparseFileSupport) {  /* normal write */
         size_t const sizeCheck = fwrite(buffer, 1, bufferSize, file);
         if (sizeCheck != bufferSize)
-            EXM_THROW(70, "Write error : cannot write block : %s",
-                      strerror(errno));
+            EXM_THROW_WRITE(70, "Write error : cannot write block : %s",
+                            strerror(errno));
         return 0;
     }
 

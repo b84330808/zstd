@@ -65,6 +65,26 @@ extern UTIL_time_t g_displayClock;
     exit(error);                                                          \
 }
 
+/* FIO_IS_BROKEN_PIPE() :
+ * Elsewhere, writing into a pipe whose reader has exited raises SIGPIPE,
+ * which ends zstd without a message.
+ * Windows has no SIGPIPE: the write fails with EPIPE,
+ * or with EINVAL and ERROR_NO_DATA while the reader closes the pipe. */
+#if defined(_WIN32) && !defined(__DJGPP__)
+#  define FIO_IS_BROKEN_PIPE() (errno == EPIPE || (errno == EINVAL && _doserrno == ERROR_NO_DATA))
+#else
+#  define FIO_IS_BROKEN_PIPE() 0
+#endif
+
+/* EXM_THROW_WRITE() :
+ * EXM_THROW() for a failed write or close of the destination.
+ * On a broken pipe, exits with the same code, without a message, as SIGPIPE does elsewhere. */
+#define EXM_THROW_WRITE(error, ...)                                       \
+{                                                                         \
+    if (FIO_IS_BROKEN_PIPE()) exit(error);                                \
+    EXM_THROW(error, __VA_ARGS__);                                        \
+}
+
 #define CHECK_V(v, f)                                \
     v = f;                                           \
     if (ZSTD_isError(v)) {                           \
